@@ -168,6 +168,7 @@ button:focus-visible{outline:5px solid var(--card)}
 @keyframes fxflick{50%{transform:scale(.93)}}
 @keyframes fxtw{50%{opacity:.15}}
 @keyframes fxbob{50%{transform:translateY(-4px)}}
+.vol{width:100%;height:44px;accent-color:#e7b04a;direction:ltr;touch-action:none}
 .deckThumb{width:44px;height:62px;border-radius:6px;background-size:100% 100%;display:block}
 .bar{height:14px;border-radius:7px;background:#0006;border:1px solid var(--brass);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--gold)}
@@ -277,13 +278,35 @@ const TRACKS=[
  {id:'cumbia',step:.15,lead:'reed',chords:'Am Am G G F F E7 Am',bass:'R..FR.F.',strum:'..x...x.',perc:'x.ooX.oo',
   tune:'A4 . C5 E5 - . E5 . | D5 . C5 A4 - - . . | B4 . D5 G5 - . G5 . | F5 . D5 B4 - - . . | A4 . C5 F5 - . A5 . | G5 . F5 C5 - - . . | B4 . E5 G#5 - . F5 . | E5 - A4 - - . . .'},
  {id:'bolero',step:.27,lead:'reed',chords:'Am Dm G7 C F Dm E7 Am',bass:'R...F.F.',strum:'.xxx.x.x',perc:'o.o.x.o.',
-  tune:'E5 - - - C5 - A4 - | F5 - - - D5 - A4 - | D5 - E5 F5 - - B4 - | E5 - - - - - . . | A5 - - G5 F5 - C5 - | F5 - E5 D5 - - A4 - | G#4 - B4 - D5 - F5 - | E5 - - A4 - - . .'}
+  tune:'E5 - - - C5 - A4 - | F5 - - - D5 - A4 - | D5 - E5 F5 - - B4 - | E5 - - - - - . . | A5 - - G5 F5 - C5 - | F5 - E5 D5 - - A4 - | G#4 - B4 - D5 - F5 - | E5 - - A4 - - . .'},
+ {id:'sax',step:.23,lead:'sax',chords:'Dm G7 C Am Dm G7 C A7',bass:'R..F..',strum:'..x..x',perc:'..o..o',
+  tune:'A4 - D5 F5 - E5 | D5 - - B4 - G4 | E5 - - G5 - E5 | C5 - - - . A4 | F5 - E5 D5 - A4 | B4 - D5 F5 - D5 | E5 - - C5 - - | C#5 - - - . .'},
+ {id:'guitar',step:.17,lead:'nylon',chords:'Am G F E7 Am G F E7',bass:'R.....',strum:'...x..',perc:'',
+  tune:'A3 E4 A4 C5 B4 A4 | G3 D4 G4 B4 A4 G4 | F3 C4 F4 A4 G4 F4 | E4 G#4 B4 E5 - - | A4 C5 E5 A5 G5 E5 | D5 B4 G4 D5 C5 B4 | C5 A4 F4 C5 B4 A4 | G#4 B4 E5 - - .'},
+ {id:'piano',step:.2,lead:'piano',chords:'C Am F G C Am F G7',bass:'R..F..',strum:'..x.x.',perc:'',
+  tune:'E5 - G5 - C6 - | B5 A5 - E5 - . | F5 - A5 - C6 A5 | G5 - - D5 - . | E5 G5 C6 - B5 G5 | A5 - E5 - C5 . | D5 F5 A5 - G5 F5 | G5 - - - . .'},
+ {id:'handpan',step:.22,lead:'pan',chords:'Am F C G Am F C E7',bass:'R.......',strum:'',perc:'....o...',
+  tune:'A4 . E5 C5 . E5 A5 . | F4 . C5 A4 . C5 F5 . | G4 . E5 C5 . G5 E5 . | G4 . D5 B4 . D5 G5 . | E5 A5 . E5 C5 . A4 . | F5 A5 . F5 C5 . A4 . | G5 . E5 . C5 E5 . . | E5 . B4 . G#4 - . .'},
+ {id:'violin',step:.26,lead:'violin',chords:'Am Dm G C F Dm E7 Am',bass:'R..F..',strum:'.x..x.',perc:'',
+  tune:'E5 - - A5 - - | F5 - E5 D5 - - | D5 - - G5 - F5 | E5 - - - - . | A5 - - C6 - A5 | F5 - - A5 G5 F5 | E5 - G#5 B5 - G#5 | A5 - - - - .'}
 ];
 let bus,hiss,score=null,scoreId='';
 function prepare(t){
   const cells=t.tune.replace(/\|/g,' ').trim().split(/\s+/),notes=[];
   cells.forEach((c,i)=>{if(c==='-'){if(notes.length&&notes.at(-1).end===i)notes.at(-1).end++}else if(c!=='.')notes.push({at:i,end:i+1,f:hz(c)})});
   return {t,len:cells.length,bar:t.bass.length,chords:t.chords.split(' ').map(c=>CH[c]),at:new Map(notes.map(n=>[n.at,n]))};
+}
+/* plucked string: a burst of noise that rings at the note's pitch */
+const plucks=new Map();
+function pluck(f){
+  const key=Math.round(f)+'@'+ac.sampleRate;let b=plucks.get(key);if(b)return b;
+  const n=Math.round(ac.sampleRate/f),len=ac.sampleRate*1.6|0;b=ac.createBuffer(1,len,ac.sampleRate);const d=b.getChannelData(0);
+  for(let i=0;i<=n;i++)d[i]=Math.random()*2-1;
+  for(let k=0;k<5;k++)for(let i=1;i<=n;i++)d[i]=(d[i]+d[i-1])/2;
+  let mean=0,top=0;for(let i=0;i<=n;i++)mean+=d[i]/(n+1);for(let i=0;i<=n;i++){d[i]-=mean;top=Math.max(top,Math.abs(d[i]))}
+  for(let i=0;i<=n;i++)d[i]*=.6/(top||1);
+  for(let i=n+1;i<len;i++)d[i]=.498*(d[i-n]+d[i-n-1]);
+  plucks.set(key,b);return b;
 }
 function voice(kind,f,at,len,vol){
   const g=ac.createGain();g.connect(bus);
@@ -294,6 +317,18 @@ function voice(kind,f,at,len,vol){
     const o=osc(kind==='trumpet'?'sawtooth':'square',f,1,lp);
     const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=5.5;depth.gain.value=f*.006;lfo.connect(depth).connect(o.frequency);lfo.start(at+.12);lfo.stop(at+len+.1);
     if(kind==='trumpet')osc('sawtooth',f*.7937,.45,lp);   /* second trumpet a major third below */
+  }else if(kind==='sax'||kind==='violin'){
+    const sax=kind==='sax',lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=sax?1500:3200;lp.Q.value=sax?3:.7;lp.connect(g);env(sax?.06:.11,sax?.12:.18);
+    const main=osc('sawtooth',f,1,lp),second=osc(sax?'square':'sawtooth',sax?f:f*1.004,sax?.5:.7,lp);
+    const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=sax?5:6;depth.gain.value=f*(sax?.008:.007);lfo.connect(depth);depth.connect(main.frequency);depth.connect(second.frequency);lfo.start(at+.18);lfo.stop(at+len+.1);
+    if(sax){main.frequency.setValueAtTime(f*.96,at);main.frequency.linearRampToValueAtTime(f,at+.09);second.frequency.setValueAtTime(f*.96,at);second.frequency.linearRampToValueAtTime(f,at+.09)}
+  }else if(kind==='nylon'){
+    g.gain.setValueAtTime(vol,at);g.gain.setValueAtTime(vol,at+len*.7);g.gain.exponentialRampToValueAtTime(.0001,at+len);
+    const s=ac.createBufferSource();s.buffer=pluck(f);s.connect(g);s.start(at);s.stop(at+len+.05);
+  }else if(kind==='piano'){
+    env(.004);[[1,1],[2,.45],[3,.2],[4,.1],[5,.05]].forEach(([h,a])=>osc('sine',f*h*(1+h*h*.0002),a,g));
+  }else if(kind==='pan'){
+    env(.008);osc('sine',f,1,g);osc('sine',f*2,.5,g);osc('sine',f*3,.22,g);osc('sine',f*1.003,.4,g);
   }else if(kind==='marimba'){env(.006);osc('sine',f,1,g);osc('sine',f*4,.18,g)}
   else if(kind==='bass'){env(.012);osc('triangle',f*2,.6,g);osc('sine',f,1,g)}
   else{env(.006);osc('triangle',f,1,g)}
@@ -302,19 +337,23 @@ function shake(at,vol){
   if(!hiss){hiss=ac.createBuffer(1,ac.sampleRate*.12|0,ac.sampleRate);const d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2}
   const s=ac.createBufferSource(),hp=ac.createBiquadFilter(),g=ac.createGain();s.buffer=hiss;hp.type='highpass';hp.frequency.value=5000;g.gain.value=vol;s.connect(hp).connect(g).connect(bus);s.start(at);
 }
+/* loudness, and how long the note keeps ringing */
+const LEAD={trumpet:[.028,0],reed:[.026,0],marimba:[.09,.25],sax:[.034,.05],violin:[.024,.1],nylon:[.09,.6],piano:[.06,.6],pan:[.055,1.4]};
+const musicVol=()=>{const v=Number.isFinite(saved.vol)?saved.vol:50;return Math.min(100,Math.max(0,v))/50};
 function playStep(i,at){
   const {t,bar,chords,len}=score,p=i%len,c=chords[(p/bar|0)%chords.length],b=t.bass[p%bar],k=t.perc[p%t.perc.length||0];
   if(b==='R'||b==='F')voice('bass',hz(c[b==='R'?0:1]),at,t.step*2.4,.075);
   if(t.strum[p%bar]==='x')c.slice(2).forEach((n,j)=>voice('guitar',hz(n),at+j*.012,.2,.022));
   if(k&&k!=='.')shake(at,k==='o'?.035:.08);
   const n=score.at.get(p);
-  if(n)voice(t.lead,n.f,at,(n.end-n.at)*t.step+(t.lead==='marimba'?.25:0),t.lead==='marimba'?.09:t.lead==='trumpet'?.028:.026);
+  const [vol,ring]=LEAD[t.lead];
+  if(n)voice(t.lead,n.f,at,(n.end-n.at)*t.step+ring,vol);
 }
 function stopMusic(){if(bus){bus.disconnect();bus=null}score=null;scoreId='';nextAt=0;beat=0}
 function music(){
   if(!ac||!musicOn||ac.state!=='running'){nextAt=0;if(!musicOn)stopMusic();return}
   const t=TRACKS.find(t=>t.id===saved.track)||TRACKS[0];
-  if(scoreId!==t.id){stopMusic();score=prepare(t);scoreId=t.id;bus=ac.createGain();bus.connect(ac.destination)}
+  if(scoreId!==t.id){stopMusic();score=prepare(t);scoreId=t.id;bus=ac.createGain();bus.gain.value=musicVol();bus.connect(ac.destination)}
   if(nextAt<ac.currentTime)nextAt=ac.currentTime+.05;
   while(nextAt<ac.currentTime+.35){playStep(beat,nextAt);beat++;nextAt+=score.t.step}
 }
@@ -403,7 +442,11 @@ function render(){
     const x=16+slot*i+(slot-w)/2,size=w<320?80:104;
     const box=add('div','box'+(p===turn&&!over?' turn':''),x,14,w,128);
     avatar(box,p,size);const tw=w-size-32;
-    text(box,'nm',10,tw,names[p]);text(box,'st cnt',50,tw,hands[p].filter(c=>!c.up&&!c.gone).length);text(box,'st',82,tw,'★ '+(won[p].join(' · ')||0));
+    /* cards taken from this player are shown under the name until they go back */
+    const taken=hands[p].filter(c=>c.up&&!c.gone).slice(0,3);
+    text(box,'nm',taken.length?2:10,tw,names[p]);
+    if(!taken.length){text(box,'st cnt',50,tw,hands[p].filter(c=>!c.gone).length);text(box,'st',82,tw,'★ '+(won[p].join(' · ')||0))}
+    else{const cx=x+10+(tw-(taken.length*64-6))/2;taken.forEach((c,i)=>cardEl(c,true,false,cx+i*64,70,58,76))}
     const e=ends(hands[p]),bw=(w-16)/2;
     [[T('low'),e[0],'low'],[T('high'),e[1],'high']].forEach(([t,c,cls],k)=>{
       const b=add('button','end '+cls,x+k*(bw+16),150,bw,58,t);b.disabled=!c||!av.has(c);if(c)b.onclick=()=>pick(c)});
@@ -921,10 +964,16 @@ const ST={ar:['الإعدادات','اللغة','شغّالة','طافية'],en:
 for(const k in L){const t=ST[k]||ST.en;['setT','langT','onT','offT'].forEach((n,i)=>L[k][n]=t[i])}
 const SN={ar:['اختر اللحن','مارياتشي','الفييستا','ماريمبا','كومبيا','بوليرو هادئ'],en:['Choose a tune','Mariachi','Fiesta','Marimba','Cumbia','Calm bolero'],fr:['Choisir l’air','Mariachi','Fiesta','Marimba','Cumbia','Boléro calme'],es:['Elige la melodía','Mariachi','Fiesta','Marimba','Cumbia','Bolero tranquilo'],de:['Melodie wählen','Mariachi','Fiesta','Marimba','Cumbia','Ruhiger Bolero'],ru:['Выбор мелодии','Мариачи','Фиеста','Маримба','Кумбия','Тихое болеро'],tr:['Melodi seç','Mariachi','Fiesta','Marimba','Cumbia','Sakin bolero']};
 for(const k in L){const t=SN[k]||SN.en;['tuneT','m_mariachi','m_fiesta','m_marimba','m_cumbia','m_bolero'].forEach((n,i)=>L[k][n]=t[i])}
+const SN2={ar:['مستوى صوت الموسيقى','ساكسفون','غيتار','بيانو','هاندبان','كمان'],en:['Music volume','Saxophone','Guitar','Piano','Handpan','Violin'],fr:['Volume de la musique','Saxophone','Guitare','Piano','Handpan','Violon'],es:['Volumen de la música','Saxofón','Guitarra','Piano','Handpan','Violín'],de:['Musiklautstärke','Saxofon','Gitarre','Klavier','Handpan','Geige'],ru:['Громкость музыки','Саксофон','Гитара','Фортепиано','Ханг','Скрипка'],tr:['Müzik sesi','Saksofon','Gitar','Piyano','Handpan','Keman']};
+for(const k in L){const t=SN2[k]||SN2.en;['volT','m_sax','m_guitar','m_piano','m_handpan','m_violin'].forEach((n,i)=>L[k][n]=t[i])}
 function settingsPanel(){
   const s=sheet(T('setT'));
   const toggle=(label,on,flip)=>{const b=el('button',label+': '+T(on?'onT':'offT'),{type:'button',onclick:()=>{audio();flip();save();settingsPanel()}});b.setAttribute('aria-pressed',on);s.append(b)};
   toggle('♫ '+T('music'),musicOn,()=>{musicOn=!musicOn;saved.music=musicOn});
+  const pct=el('b',Math.round(musicVol()*50)+'%');
+  const head=el('p','🔉 '+T('volT')+': ');head.append(pct);
+  s.append(head,el('input',undefined,{type:'range',min:0,max:100,step:5,value:Math.round(musicVol()*50),className:'vol',ariaLabel:T('volT'),
+    oninput:e=>{audio();saved.vol=+e.target.value;save();pct.textContent=saved.vol+'%';if(bus)bus.gain.value=musicVol()}}));
   s.append(el('p',T('tuneT')));
   const tunes=el('div',undefined,{className:'langs'});
   TRACKS.forEach(t=>{const b=el('button','🎵 '+T('m_'+t.id),{type:'button',onclick:()=>{audio();saved.track=t.id;musicOn=saved.music=true;save();settingsPanel()}});
